@@ -11,13 +11,14 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import reactor.core.publisher.Mono;
 
-// Exclude DataSourceAutoConfiguration so that our custom configurations in PrimaryDbConfig and SecondaryDbConfig take full effect
+// Exclude DataSourceAutoConfiguration so that our custom configurations in PrimaryDbConfig, SecondaryDbConfig and Db2DbConfig take full effect
 @SpringBootApplication(exclude = {DataSourceAutoConfiguration.class})
-public class PostgresSpringbootAppApplication {
+public class SpringbootDbConnectionsApplication {
 
     static {
-        // Pre-initialize databases if they don't exist
+        // Pre-initialize PostgreSQL databases if they don't exist
         try (Connection conn = DriverManager.getConnection("jdbc:postgresql://localhost:5432/postgres", "postgres", "postgres");
              Statement stmt = conn.createStatement()) {
             
@@ -45,17 +46,27 @@ public class PostgresSpringbootAppApplication {
                 System.out.println("Pre-init: Secondary database 'testdb_secondary' already exists.");
             }
         } catch (Exception e) {
-            System.err.println("Pre-init warning: Could not verify/create databases: " + e.getMessage());
+            System.err.println("Pre-init warning: Could not verify/create PostgreSQL databases: " + e.getMessage());
+        }
+
+        // Check if DB2 database is available
+        try {
+            Class.forName("com.ibm.db2.jcc.DB2Driver");
+            try (Connection conn = DriverManager.getConnection("jdbc:db2://localhost:50000/MYDB", "db2user", "password123")) {
+                System.out.println("Pre-init: DB2 database 'MYDB' is accessible.");
+            }
+        } catch (Exception e) {
+            System.err.println("Pre-init warning: Could not connect to DB2 database: " + e.getMessage());
         }
     }
 
     public static void main(String[] args) {
-        SpringApplication.run(PostgresSpringbootAppApplication.class, args);
+        SpringApplication.run(SpringbootDbConnectionsApplication.class, args);
     }
     
     @Bean
     @Profile("!test")
-    CommandLineRunner run(UserService userService, DocumentUserService documentUserService) {
+    CommandLineRunner run(UserService userService, DocumentUserService documentUserService, ReactiveDocumentUserService reactiveDocumentUserService) {
         return args -> {
             // --- JPA/PostgreSQL Dual DB Demo ---
             System.out.println("\n=== PostgreSQL Dual Database JPA Demo ===");
@@ -82,7 +93,23 @@ public class PostgresSpringbootAppApplication {
 
             } catch (Exception e) {
                 System.err.println("PostgreSQL Dual DB operation failed: " + e.getMessage());
-                e.printStackTrace();
+            }
+
+            // --- JPA/DB2 DB Demo ---
+            System.out.println("\n=== DB2 Database JPA Demo ===");
+            try {
+                // 1. Create a user in DB2 DB
+                User db2User = userService.createUserInDb2("Charlie DB2");
+                System.out.println("Saved User to DB2 database: " + db2User.getName());
+
+                // 2. List all users from DB2 DB
+                System.out.println("\n--- Listing Users in DB2 Database ---");
+                userService.getAllDb2Users().forEach(user -> 
+                    System.out.println("DB2 DB -> ID: " + user.getId() + ", Name: " + user.getName())
+                );
+
+            } catch (Exception e) {
+                System.err.println("DB2 DB operation failed (is DB2 running?): " + e.getMessage());
             }
 
             // --- Spring Data MongoDB Demo ---
@@ -122,6 +149,39 @@ public class PostgresSpringbootAppApplication {
 
             } catch (Exception e) {
                 System.out.println("MongoDB operation failed (is MongoDB running?): " + e.getMessage());
+            }
+
+            // --- Spring Data Reactive MongoDB Demo ---
+            System.out.println("\n=== Spring Data Reactive MongoDB Demo ===");
+            try {
+                // 1. Save using Reactive Repository
+                reactiveDocumentUserService.saveUserWithRepository("Eve Reactive", 25)
+                    .flatMap(savedUser -> {
+                        System.out.println("[REACTIVE REPOS] Saved user: " + savedUser);
+                        // 2. Find using Reactive Repository
+                        return reactiveDocumentUserService.findByNameWithRepository("Eve Reactive");
+                    })
+                    .flatMap(foundUser -> {
+                        System.out.println("[REACTIVE REPOS] Found user: " + foundUser);
+                        // 3. Update using Reactive Template
+                        return reactiveDocumentUserService.updateUserAgeWithTemplate("Eve Reactive", 26)
+                            .then(Mono.just(foundUser));
+                    })
+                    .flatMap(user -> {
+                        // 4. Retrieve all users reactively
+                        System.out.println("[REACTIVE REPOS] Listing all users:");
+                        return reactiveDocumentUserService.getAllUsersWithRepository()
+                            .doOnNext(u -> System.out.println("  -> " + u))
+                            .then(Mono.just(user));
+                    })
+                    .flatMap(user -> {
+                        // Cleanup
+                        return reactiveDocumentUserService.deleteUserWithRepository(user);
+                    })
+                    .doOnSuccess(v -> System.out.println("Reactive MongoDB Demo Completed successfully."))
+                    .block(); // Block here only for demo synchronization in main thread execution
+            } catch (Exception e) {
+                System.out.println("Reactive MongoDB operation failed (is MongoDB running?): " + e.getMessage());
             }
         };
     }
