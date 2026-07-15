@@ -1,9 +1,0 @@
-package com.example;
-
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
-
-@Repository
-public interface UserRepository extends JpaRepository<User, Long> {
-    // Standard methods like save(), findAll(), findById() are included automatically
-}

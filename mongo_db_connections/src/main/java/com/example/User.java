@@ -1,30 +1,46 @@
 package com.example;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import org.bson.types.ObjectId;
+import dev.morphia.annotations.Entity;
+import dev.morphia.annotations.Id;
 
-@Entity
-@Table(name = "users") // Maps to 'users' table in Postgres
+@Entity("users")
 public class User {
-
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @Column(name = "name")
+    private ObjectId id; // MongoDB uses ObjectId for the primary key
     private String name;
+    private String email;
+    private int age;
 
-    // Constructors
+    // 1. IMPORTANT: You must have a no-argument constructor
     public User() {}
-    public User(String name) { this.name = name; }
 
-    // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public User(String name, int age) {
+        this.name = name;
+        this.age = age;
+    }
+
+    public User(String name, String email, int age) {
+        this.name = name;
+        this.email = email;
+        this.age = age;
+    }
+
+    // 2. Standard Getters and Setters
+    public ObjectId getId() { return id; }
+    public void setId(ObjectId id) { this.id = id; }
+
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public int getAge() { return age; }
+    public void setAge(int age) { this.age = age; }
+
+    @Override
+    public String toString() {
+        return "User [id=" + id + ", name=" + name + ", email=" + email + ", age=" + age + "]";
+    }
 }

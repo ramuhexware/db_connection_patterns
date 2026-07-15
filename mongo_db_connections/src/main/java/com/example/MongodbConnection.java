@@ -53,8 +53,8 @@ public class MongodbConnection {
             System.out.println("Updated Alice's role.");
 
             // D. DELETE: Remove Alice
-            // collection.deleteOne(Filters.eq("name", "Alice"));
-            // System.out.println("Deleted Alice.");
+            collection.deleteOne(Filters.eq("name", "Alice"));
+            System.out.println("Deleted Alice.");
 
             // E. LIST ALL: Iterate through collection
             System.out.println("Current Employees:");

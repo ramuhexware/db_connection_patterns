@@ -1,12 +1,12 @@
 package com.example;
-
+ 
 import java.util.List;
-
+ 
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
 import org.hibernate.cfg.Configuration;
-
+ 
 public class HibernateApp {
     public static void main(String[] args) {
         
@@ -15,23 +15,41 @@ public class HibernateApp {
                 .configure("hibernate.cfg.xml")
                 .addAnnotatedClass(User.class)
                 .buildSessionFactory();
-
+ 
         // 2. Open a Session
         Session session = factory.openSession();
         Transaction transaction = null;
-
+ 
         try {
             transaction = session.beginTransaction();
+ 
+            // A. CREATE: Save a new user
+            User newUser = new User("Dave");
+            session.persist(newUser);
+            System.out.println("[CREATE] Saved user: " + newUser.getName() + " with ID: " + newUser.getId());
+ 
+            // B. READ: Retrieve the user by ID
+            User retrievedUser = session.get(User.class, newUser.getId());
+            System.out.println("[READ] Retrieved User: ID=" + retrievedUser.getId() + ", Name=" + retrievedUser.getName());
+ 
+            // C. UPDATE: Modify user's name
+            retrievedUser.setName("Dave Grohl");
+            session.merge(retrievedUser);
+            System.out.println("[UPDATE] Updated name to: " + retrievedUser.getName());
 
-            // CREATE: Save a new user
-           // User newUser = new User("John Doe");
-          // session.persist(newUser);
-
-            // READ: Get all users
+            // Query database list to verify update
             List<User> users = session.createQuery("from User", User.class).list();
             for (User u : users) {
-                System.out.println("Retrieved User: " + u.getName() + " with ID: " + u.getId());
+                System.out.println("[READ-LIST] User in Database: ID=" + u.getId() + ", Name=" + u.getName());
             }
+ 
+            // D. DELETE: Remove the user
+            session.remove(retrievedUser);
+            System.out.println("[DELETE] Removed user Dave Grohl from database.");
+
+            // Verify deletion
+            User afterDelete = session.get(User.class, newUser.getId());
+            System.out.println("[READ-VERIFY] Is user still in DB? " + (afterDelete != null ? "Yes" : "No"));
 
             transaction.commit();
         } catch (Exception e) {
